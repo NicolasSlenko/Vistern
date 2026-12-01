@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { FileText, Loader2, Star, Trash2, Upload, UserRound } from "lucide-react"
+import { FilePlus2, FileText, Loader2, ScrollText, Star, Trash2, Upload, UserRound } from "lucide-react"
 import { toast } from "sonner"
 import { pill } from "./pills"
 
 /**
  * The shelf: every resume the student keeps, as a row of pages.
  *
- * Resumes are plural on purpose â€” one for backend roles, one for research,
- * one for the career fair â€” while the master profile behind them stays one
+ * Resumes are plural on purpose — one for backend roles, one for research,
+ * one for the career fair — while the master profile behind them stays one
  * record. This page is the way between the two.
  */
 
@@ -94,15 +94,23 @@ export function ResumeShelf() {
       <div className="paper-frame">
         <div className="paper flex min-h-[calc(100vh-var(--chrome-top,82px)-68px)] flex-col">
           <header data-tour="resumes-header" className="flex min-h-[72px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-hairline px-4 py-[13px] sm:px-6">
-            <h1 className="text-[17px] font-medium tracking-[-0.02em] text-ink sm:text-[18px]">Your resumes</h1>
+            <h1 className="text-[17px] font-medium tracking-[-0.02em] text-ink sm:text-[18px]">All resumes</h1>
             <div className="flex items-center gap-2.5">
               <Link href="/profile" className={pill("white", "h-10 px-4 text-[15px] font-medium")}>
                 <UserRound aria-hidden="true" />
                 <span className="max-sm:sr-only">Master profile</span>
               </Link>
-              <Link href="/upload" className={pill("brand", "h-10 px-5 text-[15px] font-medium")}>
+              <Link href="/resumes/master" className={pill("white", "h-10 px-4 text-[15px] font-medium")}>
+                <ScrollText aria-hidden="true" />
+                <span className="max-sm:sr-only">Master resume</span>
+              </Link>
+              <Link href="/upload" className={pill("white", "h-10 px-4 text-[15px] font-medium")}>
                 <Upload aria-hidden="true" />
                 <span className="max-sm:sr-only">Upload</span>
+              </Link>
+              <Link href="/resumes/new" className={pill("brand", "h-10 px-5 text-[15px] font-medium")}>
+                <FilePlus2 aria-hidden="true" />
+                <span className="max-sm:sr-only">New resume</span>
               </Link>
             </div>
           </header>
@@ -128,7 +136,7 @@ export function ResumeShelf() {
                   {Array.from({ length: 4 }, (_, index) => (
                     <div key={index} className="aspect-[8.5/11] rounded-[8px] bg-fill" />
                   ))}
-                  <span className="sr-only">Loading your resumesâ€¦</span>
+                  <span className="sr-only">Loading your resumes…</span>
                 </div>
               ) : resumes.length === 0 ? (
                 <div data-tour="resumes-shelf" className="flex flex-col items-start gap-4 rounded-[18px] border border-dashed border-rule-strong px-6 py-12">
@@ -140,10 +148,16 @@ export function ResumeShelf() {
                     Upload a PDF and we’ll read it in. You’ll get the file to look at, its wording to edit, and the AI’s rewrite for every
                     weak bullet.
                   </p>
-                  <Link href="/upload" className={`${pill("brand")} mt-1`}>
-                    <Upload aria-hidden="true" />
-                    Upload a resume
-                  </Link>
+                  <div className="mt-1 flex flex-wrap gap-2.5">
+                    <Link href="/resumes/new" className={pill("brand")}>
+                      <FilePlus2 aria-hidden="true" />
+                      Build one from your profile
+                    </Link>
+                    <Link href="/upload" className={pill("white")}>
+                      <Upload aria-hidden="true" />
+                      Upload a resume
+                    </Link>
+                  </div>
                 </div>
               ) : (
                 <ul data-tour="resumes-shelf" className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">
@@ -171,8 +185,8 @@ export function ResumeShelf() {
                             <span className="min-w-0 truncate text-[15px] font-medium tracking-[-0.01em] text-ink">{resume.fileName}</span>
                           </span>
                           <span className="text-[12px] text-ink-3">
-                            {resume.targetRole ? `${resume.targetRole} Â· ` : ""}
-                            {when(resume.updatedAt)} Â· scored {resume.score}
+                            {resume.targetRole ? `${resume.targetRole} · ` : ""}
+                            {when(resume.updatedAt)} · scored {resume.score}
                           </span>
                         </span>
                       </Link>

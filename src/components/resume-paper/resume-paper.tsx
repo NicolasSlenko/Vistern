@@ -1,5 +1,8 @@
 import type { Resume } from "@/app/api/parse/resumeSchema"
 import { rewriteKey, type BulletField, type BulletSection } from "@/lib/resume-suggestions"
+// Blank entries (a card just added) are skipped where they stand rather than
+// filtered out, so every other entry keeps the index its marks are filed under.
+import { hasContent } from "@/lib/resume/blank"
 
 /**
  * The resume as a page: the student's own words, typeset the way a recruiter
@@ -14,10 +17,24 @@ import { rewriteKey, type BulletField, type BulletSection } from "@/lib/resume-s
  * under, which is the whole hinge: resume-marks.tsx finds these nodes, takes
  * their rectangles, and draws over them without either side knowing about the
  * other's layout.
+ *
+ * Review notes are about whole entries and sections rather than lines, so the
+ * entry heads carry `entry.<section>.<index>` and the section headings
+ * `section.<ref>` (the name, `section.profile`) for those to sit on.
+ *
+ * Every block that must not be cut by a page turn — the header, a heading, an
+ * entry — carries `data-block`; use-page-breaks.ts measures them and hands
+ * back `breaks`, the space to put above a block so it starts the next sheet.
  */
+
+/** Where a review note about a whole entry, or a whole section, is drawn. */
+export const entryMark = (section: string, index: number) => `entry.${section}.${index}`
+export const sectionMark = (section: string) => `section.${section}`
 
 /** Letter paper, in the units the marks are measured in. 1 unit ≈ 1pt at 100%. */
 export const PAGE = { width: 612, height: 792 }
+/** The margin inside every sheet. */
+export const PAGE_PADDING = { x: 46, y: 40 }
 
 const nonEmpty = (values: (string | undefined | null)[]) => values.map((value) => value?.trim()).filter(Boolean) as string[]
 
@@ -30,21 +47,31 @@ function dateRange(start?: string, end?: string): string {
   return to || ""
 }
 
-/** A section's rule and heading, in the small-caps a resume uses. */
-function Heading({ children }: { children: React.ReactNode }) {
+type Breaks = Record<string, number>
+const pushed = (breaks: Breaks | undefined, id: string) => (breaks?.[id] ? { paddingTop: breaks[id] } : undefined)
+
+/** A section's rule and heading, in the small-caps a resume uses. Kept with the entry below it. */
+function Heading({ children, section, breaks }: { children: React.ReactNode; section: string; breaks?: Breaks }) {
+  const id = `heading.${section}`
   return (
-    <h2 className="mb-[3px] mt-[11px] border-b border-black pb-[1px] text-[11.5px] font-bold uppercase tracking-[0.06em] text-black first:mt-0">
-      {children}
+    <h2
+      data-mark={sectionMark(section)}
+      data-block={id}
+      data-keep-next=""
+      style={pushed(breaks, id)}
+      className="mb-[3px] mt-[11px] border-b border-black pb-[1px] text-[11.5px] font-bold uppercase tracking-[0.06em] text-black first:mt-0"
+    >
+      <span data-mark-text>{children}</span>
     </h2>
   )
 }
 
 /** The two-column line every entry opens with: what and where, when and whence. */
-function EntryHead({ left, right, below, belowRight }: { left: string; right?: string; below?: string; belowRight?: string }) {
+function EntryHead({ left, right, below, belowRight, mark }: { left: string; right?: string; below?: string; belowRight?: string; mark?: string }) {
   return (
     <>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[11px] font-bold text-black">{left}</span>
+      <div data-mark={mark} className="flex items-baseline justify-between gap-3">
+        <span data-mark-text className="text-[11px] font-bold text-black">{left}</span>
         {right && <span className="shrink-0 text-[11px] font-bold text-black">{right}</span>}
       </div>
       {(below || belowRight) && (
@@ -92,7 +119,7 @@ function Bullets({
   )
 }
 
-export function ResumePaper({ resume }: { resume: Resume }) {
+export function ResumePaper({ resume, breaks, pages = 1 }: { resume: Resume; breaks?: Breaks; pages?: number }) {
   const { basics } = resume
   const city = nonEmpty([basics.location?.city, basics.location?.state]).join(", ")
   // The contact line: whatever the student actually gave, separated by pipes.
@@ -113,10 +140,12 @@ export function ResumePaper({ resume }: { resume: Resume }) {
     <article
       data-resume-paper
       className="relative bg-white font-sans text-black"
-      style={{ width: PAGE.width, minHeight: PAGE.height, padding: "40px 46px" }}
+      style={{ width: PAGE.width, minHeight: PAGE.height * pages, padding: `${PAGE_PADDING.y}px ${PAGE_PADDING.x}px` }}
     >
-      <header className="mb-[6px] text-center">
-        <h1 className="text-[23px] font-normal uppercase tracking-[0.07em] text-black">{basics.name || "Your name"}</h1>
+      <header data-block="header" className="mb-[6px] text-center">
+        <h1 data-mark={sectionMark("profile")} className="text-[23px] font-normal uppercase tracking-[0.07em] text-black">
+          <span data-mark-text>{basics.name || "Your name"}</span>
+        </h1>
         {contact.length > 0 && (
           <p className="mt-[3px] text-[9.5px] leading-[1.4] text-black">
             {contact.map((item, index) => (
@@ -129,12 +158,13 @@ export function ResumePaper({ resume }: { resume: Resume }) {
         )}
       </header>
 
-      {resume.education.length > 0 && (
+      {resume.education.some(hasContent) && (
         <section>
-          <Heading>Education</Heading>
-          {resume.education.map((entry, index) => (
-            <div key={index} className="mb-[4px]">
+          <Heading section="education" breaks={breaks}>Education</Heading>
+          {resume.education.map((entry, index) => !hasContent(entry) ? null : (
+            <div key={index} data-block={`education.${index}`} style={pushed(breaks, `education.${index}`)} className="mb-[4px]">
               <EntryHead
+                mark={entryMark("education", index)}
                 left={entry.school}
                 right={dateRange(entry.start_date, entry.end_date)}
                 below={nonEmpty([entry.degree, entry.field !== entry.degree ? entry.field : "", entry.gpa ? `GPA: ${entry.gpa}` : ""]).join(
@@ -158,12 +188,13 @@ export function ResumePaper({ resume }: { resume: Resume }) {
         </section>
       )}
 
-      {resume.experience.length > 0 && (
+      {resume.experience.some(hasContent) && (
         <section>
-          <Heading>Experience</Heading>
-          {resume.experience.map((entry, entryIndex) => (
-            <div key={entryIndex} className="mb-[5px]">
+          <Heading section="experience" breaks={breaks}>Experience</Heading>
+          {resume.experience.map((entry, entryIndex) => !hasContent(entry) ? null : (
+            <div key={entryIndex} data-block={`experience.${entryIndex}`} style={pushed(breaks, `experience.${entryIndex}`)} className="mb-[5px]">
               <EntryHead
+                mark={entryMark("experience", entryIndex)}
                 left={entry.position}
                 right={dateRange(entry.start_date, entry.end_date)}
                 below={entry.company}
@@ -176,14 +207,14 @@ export function ResumePaper({ resume }: { resume: Resume }) {
         </section>
       )}
 
-      {resume.projects.length > 0 && (
+      {resume.projects.some(hasContent) && (
         <section>
-          <Heading>Projects</Heading>
-          {resume.projects.map((entry, entryIndex) => (
-            <div key={entryIndex} className="mb-[5px]">
-              <div className="flex items-baseline justify-between gap-3">
+          <Heading section="projects" breaks={breaks}>Projects</Heading>
+          {resume.projects.map((entry, entryIndex) => !hasContent(entry) ? null : (
+            <div key={entryIndex} data-block={`projects.${entryIndex}`} style={pushed(breaks, `projects.${entryIndex}`)} className="mb-[5px]">
+              <div data-mark={entryMark("projects", entryIndex)} className="flex items-baseline justify-between gap-3">
                 <span className="text-[11px] text-black">
-                  <strong className="font-bold">{entry.name}</strong>
+                  <strong data-mark-text className="font-bold">{entry.name}</strong>
                   {entry.technologies?.length > 0 && (
                     <span className="italic"> | {entry.technologies.join(", ")}</span>
                   )}
@@ -199,8 +230,8 @@ export function ResumePaper({ resume }: { resume: Resume }) {
 
       {shownSkills.length > 0 && (
         <section>
-          <Heading>Technical skills</Heading>
-          <dl className="text-[10.5px] leading-[1.42]">
+          <Heading section="skills" breaks={breaks}>Technical skills</Heading>
+          <dl data-block="skills" style={pushed(breaks, "skills")} className="text-[10.5px] leading-[1.42]">
             {shownSkills.map(([label, values]) => (
               <div key={label} className="flex gap-[4px]">
                 <dt className="shrink-0 font-bold">{label}:</dt>
@@ -211,12 +242,13 @@ export function ResumePaper({ resume }: { resume: Resume }) {
         </section>
       )}
 
-      {resume.extracurriculars.length > 0 && (
+      {resume.extracurriculars.some(hasContent) && (
         <section>
-          <Heading>Leadership</Heading>
-          {resume.extracurriculars.map((entry, index) => (
-            <div key={index} className="mb-[4px]">
+          <Heading section="extracurriculars" breaks={breaks}>Leadership</Heading>
+          {resume.extracurriculars.map((entry, index) => !hasContent(entry) ? null : (
+            <div key={index} data-block={`extracurriculars.${index}`} style={pushed(breaks, `extracurriculars.${index}`)} className="mb-[4px]">
               <EntryHead
+                mark={entryMark("extracurriculars", index)}
                 left={entry.organization}
                 right={dateRange(entry.start_date, entry.end_date)}
                 below={entry.role}

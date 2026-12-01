@@ -25,6 +25,7 @@ import {
 } from "lucide-react"
 import { careerNavigationEvent, navigateCareer } from "@/lib/career/navigation"
 import { GuidedTour, startTour } from "./guided-tour"
+import { AiProviderPicker } from "@/components/ai-provider-picker"
 import "./student.css"
 // The paper theme, loaded after so its variables and chrome win.
 import "./student-theme.css"
@@ -42,15 +43,13 @@ const UserButton = dynamic(
 
 const links = [
   { href: "/home", label: "Home", icon: Home },
+  // The master profile: one record of everything the student has done, which
+  // every resume in the collection is drawn from.
+  { href: "/profile", label: "Profile", icon: UserRound },
   { href: "/career", label: "Career", icon: Compass },
   { href: "/community", label: "Community", icon: Users },
-  { href: "/profile", label: "Resume", icon: FileText },
+  { href: "/resumes", label: "My Resumes", icon: FileText },
   { href: "/jobs", label: "Jobs", icon: Search },
-]
-const resumePages = [
-  { href: "/profile", label: "Master profile" },
-  { href: "/resumes", label: "My resumes" },
-  { href: "/upload", label: "Upload resume" },
 ]
 const careerPages = [
   { href: "/career", label: "My plan" },
@@ -61,21 +60,28 @@ const careerPages = [
 ]
 const communityPages = [
   { href: "/community", label: "Campus directory" },
-  { href: "/community/feed", label: "Community feed" },
+  // Parked until they're built: { href: "/community/feed", label: "Community feed" },
   { href: "/community/people", label: "People" },
-  { href: "/community/sessions", label: "Sessions" },
-  { href: "/community/messages", label: "Messages" },
+  // Parked until they're built:
+  // { href: "/community/sessions", label: "Sessions" },
+  // { href: "/community/messages", label: "Messages" },
 ]
 const jobsPages = [
   { href: "/jobs", label: "Browse jobs" },
   { href: "/jobs/applications", label: "Applications" },
 ]
+const resumesPages = [
+  { href: "/resumes/master", label: "Master Resume" },
+]
 const sectionPages: Record<string, { href: string; label: string }[]> = {
   "/career": careerPages,
   "/community": communityPages,
-  "/profile": resumePages,
   "/jobs": jobsPages,
+  "/resumes": resumesPages,
 }
+// Sections whose own link is a page (My Resumes opens the shelf) rather than
+// a disclosure: their sub-pages show while the section is current.
+const landingSections = new Set(["/resumes"])
 const expandedStorageKey = "vistern-sidebar-expanded"
 
 export function StudentShell({
@@ -88,8 +94,8 @@ export function StudentShell({
   activeSubpage?: string
 }) {
   const pathname = usePathname()
-  const activeHref = resumePages.some((page) => page.href === pathname) || pathname.startsWith("/resumes/")
-    ? "/profile"
+  const activeHref = pathname.startsWith("/resumes/")
+    ? "/resumes"
     : pathname === "/match"
       ? "/jobs"
       : pathname.startsWith("/community/")
@@ -176,10 +182,11 @@ export function StudentShell({
             <nav aria-label="Main navigation">
               {links.map(({ href, label, icon: Icon }) => {
                 const pages = sectionPages[href]
-                const expanded = expandedSections.includes(href)
+                const landing = landingSections.has(href)
+                const expanded = landing ? href === activeHref : expandedSections.includes(href)
                 return <div className="student-nav-section" data-nav-section={href} key={href}>
-                  {pages ? <button type="button" data-nav={href} className="student-nav-disclosure" aria-current={href === activeHref ? "page" : undefined} aria-expanded={expanded} aria-controls={`student-subnav-${href.slice(1)}`} onClick={() => toggleSection(href)}><Icon size={19} /><span>{label}</span><ChevronDown size={15} aria-hidden="true" /></button>
-                    : <Link href={href} data-nav={href} aria-current={href === activeHref ? "page" : undefined}><Icon size={19} />{label}</Link>}
+                  {pages && !landing ? <button type="button" data-nav={href} className="student-nav-disclosure" aria-current={href === activeHref ? "page" : undefined} aria-expanded={expanded} aria-controls={`student-subnav-${href.slice(1)}`} onClick={() => toggleSection(href)}><Icon size={19} /><span>{label}</span><ChevronDown size={15} aria-hidden="true" /></button>
+                    : <Link href={href} data-nav={href} aria-current={href === activeHref && !pages?.some((page) => page.href === pathname) ? "page" : undefined}><Icon size={19} />{label}</Link>}
                   {pages && expanded && <div id={`student-subnav-${href.slice(1)}`} className="student-subnav">{pages.map((page) => <Link key={page.href} href={page.href} aria-current={isCurrentSubpage(page.href) ? "page" : undefined}>{page.label}</Link>)}</div>}
                 </div>
               })}
@@ -189,7 +196,10 @@ export function StudentShell({
                 <Signpost size={18} aria-hidden="true" />
                 Take the tour
               </button>
-              <ThemeToggle />
+              <div className="student-quick-toggles">
+                <ThemeToggle />
+                <AiProviderPicker variant="icon" />
+              </div>
               <UserButton />
               <SignOutButton redirectUrl="/">
                 <button type="button">Sign out</button>
@@ -217,10 +227,11 @@ export function StudentShell({
             >
               {links.map(({ href, label, icon: Icon }) => {
                 const pages = sectionPages[href]
-                const expanded = expandedSections.includes(href)
+                const landing = landingSections.has(href)
+                const expanded = landing ? href === activeHref : expandedSections.includes(href)
                 return <div className="student-mobile-nav-section" key={href}>
-                  {pages ? <button type="button" className="student-nav-disclosure" aria-current={href === activeHref ? "page" : undefined} aria-expanded={expanded} aria-controls={`student-mobile-subnav-${href.slice(1)}`} onClick={() => toggleSection(href)}><Icon size={18} /><span>{label}</span><ChevronDown size={15} aria-hidden="true" /></button>
-                    : <Link href={href} onClick={closeMenu} aria-current={href === activeHref ? "page" : undefined}><Icon size={18} />{label}</Link>}
+                  {pages && !landing ? <button type="button" className="student-nav-disclosure" aria-current={href === activeHref ? "page" : undefined} aria-expanded={expanded} aria-controls={`student-mobile-subnav-${href.slice(1)}`} onClick={() => toggleSection(href)}><Icon size={18} /><span>{label}</span><ChevronDown size={15} aria-hidden="true" /></button>
+                    : <Link href={href} onClick={closeMenu} aria-current={href === activeHref && !pages?.some((page) => page.href === pathname) ? "page" : undefined}><Icon size={18} />{label}</Link>}
                   {pages && expanded && <div id={`student-mobile-subnav-${href.slice(1)}`} className="student-mobile-subnav">{pages.map((page) => <Link key={page.href} href={page.href} onClick={closeMenu} aria-current={isCurrentSubpage(page.href) ? "page" : undefined}>{page.label}</Link>)}</div>}
                 </div>
               })}
@@ -259,7 +270,10 @@ function Brand() {
 function AccountControls() {
   return (
     <div className="student-account">
-      <ThemeToggle />
+      <div className="student-quick-toggles">
+        <ThemeToggle />
+        <AiProviderPicker variant="icon" />
+      </div>
       <UserButton />
       <SignOutButton redirectUrl="/">
         <button type="button">Sign out</button>

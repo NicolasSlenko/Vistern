@@ -120,12 +120,12 @@ const sections: Section[] = [
         target: ['[data-tour="studio-header"]'],
         title: "Master profile",
         body: "One record of everything you’ve done: education, experience, projects and skills. Fill it in once; every resume draws from it.",
-        points: ["Changes save on their own; the note by the title says when", "Resumes opens the resumes you’ve built from it"],
+        points: ["Changes save on their own; the note by the title says when", "Master resume shows all of this as one page, with the AI’s notes on it"],
       },
       {
         target: ['[data-tour="studio-left"]'],
         title: "Sections",
-        body: "Choose a section to edit it. A dot beside one means there’s a review note waiting on it.",
+        body: "Choose a section to edit it.",
         points: ["Profile, education, experience, projects, skills and more", "Add as many entries as you have: this isn’t limited to one page"],
       },
       {
@@ -133,12 +133,6 @@ const sections: Section[] = [
         title: "Editing",
         body: "The section you chose, as a form. Each role, project and degree is its own card that you can edit, reorder or remove.",
         points: ["If the profile is empty, upload a resume here and we’ll fill it in for you"],
-      },
-      {
-        target: ['[data-tour="studio-modes"]'],
-        title: "Write and Review",
-        body: "Write is where you edit. Review asks the AI to read the whole profile and leave notes on the entries that could be stronger.",
-        points: ["Each note points to the entry it’s about", "Mark a note done once you’ve dealt with it"],
       },
     ],
   },
@@ -149,9 +143,9 @@ const sections: Section[] = [
     steps: [
       {
         target: ['[data-tour="resumes-header"]'],
-        title: "My resumes",
+        title: "My Resumes",
         body: "Keep a separate resume for each kind of role you apply to. They’re edited on their own, so a rewrite here never changes your master profile.",
-        points: ["Upload adds a new resume from a PDF"],
+        points: ["Upload adds a new resume from a PDF", "Master Resume, in the sidebar, is your whole profile as one page, where the AI can suggest rewrites for weak bullets"],
       },
       {
         target: ['[data-tour="resumes-shelf"] li:first-child', '[data-tour="resumes-shelf"]'],
@@ -162,7 +156,7 @@ const sections: Section[] = [
       {
         title: "Inside a resume",
         body: "An open resume has three columns side by side.",
-        points: ["Right: the file you uploaded, exactly as it looks", "Middle: its wording, to edit", "Left: the AI’s rewrite for each weak bullet; accept with a tick or dismiss with a cross"],
+        points: ["Right: the file you uploaded, exactly as it looks", "Middle: its wording, to edit", "Weak bullets are underlined on the page; click one to see the rewrite and jump to it in the form"],
       },
     ],
   },
@@ -239,7 +233,8 @@ const sections: Section[] = [
         target: sidebarSection("/community"),
         title: "More in Community",
         body: "The rest of Community is in the sidebar, or under Menu on a phone.",
-        points: ["Feed: posts from other students", "People: find others to build or study with", "Sessions: study groups and events", "Messages: your conversations"],
+        // Feed, Sessions and Messages are parked; add their points back when they return.
+        points: ["People: find others to build or study with"],
       },
       {
         title: "That’s the tour",

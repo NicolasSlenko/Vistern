@@ -133,8 +133,11 @@ Vocabulary: `bg-paper bg-sheet bg-fill` · `text-ink text-ink-2 text-ink-3` · `
 
 **The master profile and resume documents are deliberately separate.**
 
-- `/profile` → `student_profiles` + `profile_items`. One record of what the student has actually done. Two columns, no page preview — there is no single document for it to be.
+- `/profile` → `student_profiles` + `profile_items`. One record of what the student has actually done. Two columns, form only — no mode tabs, no page.
+- `/resumes/master` (`master-resume.tsx`, sidebar: My Resumes → Master Resume) → the same profile as one page: the whole thing rendered untrimmed by `ResumePaper`, with bullet Suggestions drawn on it as marks (`useBulletReview(profile, { target: "profile" })`, cached under `feedback_type = 'bullets-profile'`). Taking a rewrite edits the profile; "Edit profile" goes to the form. Two features are commented out in `master-resume.tsx`, each block labelled: `Review` (whole-entry notes from `xyz-batch`, plus the Suggestions/Review tab switch) and `Save as resume`, whose route `POST /api/resume-documents` (`source_type: "generated"`, resume standard applied, one-page snapshot), is still live.
 - `/resumes` → `resume_documents`. Many: one per kind of role. `/resumes/[id]` is three columns — the uploaded file on the right, its wording in the middle, the AI's rewrites on the left. Editing a resume never writes back to the profile.
+- `/resumes/new` (`new-resume.tsx`) → pick entries, bullets and skills from the profile (`src/lib/resume/pick.ts`, everything ticked to start), live page beside it. Only the sections `ResumePaper` prints are pickable. Create is two calls on purpose — `POST` a header-only skeleton (fits a page, so `toOnePage` never trims the picks), then `PATCH` the `normalizeResume`d picks; a failed `PATCH` deletes the skeleton. Over a page it warns, never trims.
+- Export (`export-menu.tsx`, in `/resumes/[id]`'s top bar) is client-only. PDF = `window.print()` over a hidden `ResumePaper` portal (`print-resume.tsx`, `styles/zip-print.css`: points scaled 96/72, padding moved to `@page`). LaTeX = `resumeToLatex` (`src/lib/resume/latex.ts`), deterministic, same sections and order as the page, no AI — unlike `/api/export/latex`, which the job matcher still uses. Its preamble is a copy of that route's `JAKE_TEMPLATE`. Tests: `tests/resume-pick.test.ts`, `tests/resume-latex.test.ts`.
 
 ### Line-level AI suggestions
 
@@ -143,6 +146,22 @@ Vocabulary: `bg-paper bg-sheet bg-fill` · `text-ink text-ink-2 text-ink-3` · `
 `src/lib/resume-suggestions.ts` matches a rewrite back to the line it is about and drops any whose text has changed since — better no suggestion than one applied to the wrong words. `useBulletReview` (`src/components/resume-studio/use-bullet-review.ts`) holds the answers; `bullet-list.tsx` draws each bullet with its suggestion, a tick and a cross.
 
 This is separate from `/api/analyze/xyz-batch`, which scores whole entries and plans a career.
+
+### Resume standard (`src/lib/resume/standard.ts`)
+
+One list (`RESUME_STANDARD`) of what a generated resume must be: Jake Gutierrez's one-page template, `Mon YYYY – Mon YYYY` dates, reverse chronological, 3–4 bullets per role / 2–3 per project, action verbs, XYZ, no trailing periods, no invented facts. `normalizeResume` enforces the mechanical rules for free; `applyResumeStandard` adds `fitToOnePage`; `RESUME_STANDARD_PROMPT` (the wording rules only) is appended to every resume-writing system prompt. Change a rule there, not in a prompt. `craft.ts` reads dates with the same parser.
+
+`selectForRole` (`src/lib/resume/select.ts`) is the AI's pick of entries and bullets for one page — for a job (`/api/tailor-resume`) or, with `job: null`, for a general internship (Save as resume, only when the profile runs over a page). It picks by index and never rewrites.
+
+### AI cache (`src/lib/ai/cache.ts`)
+
+`withAiCache(userId, feature, input, run)` keys on a SHA-256 of the feature and the full prompt (`cache-key.ts`), stored per user in Supabase `ai_cache` (30-day TTL). `run` must contain `resolveAiProvider` and any daily-limit check, so a hit spends no tokens, no paid request and no limit. The provider is not in the key. Bump `AI_CACHE_VERSION` when a prompt or schema change should invalidate old answers. Used by bullets, bullet-options, xyz, xyz-batch, insights, selection and the LaTeX export.
+
+## Community → People (`/community/people`)
+
+Opt-in directory. Supabase `public_profiles` holds per student: `sharing` (their choices) and `card` (a copy of only the chosen fields). **Only the server writes it**, with `SUPABASE_SECRET_KEY` (or an `sb_secret_` key in `SUPABASE_KEY`) via `createSupabaseAdminClient()` (`src/lib/supabase/admin.ts`, server-only; always scope to `auth()`'s user id). Students may only read and delete their own row. Others read through `list_people()` (security definer), which returns `id, card, updated_at` for listed rows — never the Clerk id or `sharing`.
+
+`src/lib/community/public-card.ts` is the rule: `cardSource` (profile + onboarding + Clerk account) → `pickCard(source, sharing)` → `PublicCard`, re-validated on every read. Default shares nothing and is unlisted. Phone, GPA and bullets are never offered; links must be http(s); photos only from Clerk's CDN; email and the `verified` school badge (e.g. `ufl.edu`) come only from Clerk-verified addresses; the account name wins over the profile's. `refreshMyCard` rebuilds the card after `POST/DELETE /api/profile` and on page load. Choices: `GET/PUT /api/community/sharing`. Tests: `npm run test:people` — `tests/people-security.test.ts` runs the real migrations in PGlite and attacks them.
 
 ## Preview harnesses
 

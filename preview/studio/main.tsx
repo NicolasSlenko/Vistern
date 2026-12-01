@@ -1,5 +1,6 @@
 import { StrictMode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
+import { MasterResume } from "../../src/components/resume-studio/master-resume"
 import { ProfileStudio } from "../../src/components/resume-studio/profile-studio"
 import { ResumeDocStudio } from "../../src/components/resume-studio/resume-doc-studio"
 import { ResumeShelf } from "../../src/components/resume-studio/resume-shelf"
@@ -16,9 +17,15 @@ import "./preview.css"
 /** The width the "Wide" switch lays the studio out at: 1512px less the shell's 224px sidebar. */
 const WIDE_PX = 1288
 
+// ?long triples the roles and projects, to see the page turn.
 let profile = structuredClone(SAMPLE_PROFILE)
+if (window.location.search.includes("long")) {
+  profile = { ...profile, experience: [...profile.experience, ...profile.experience, ...profile.experience], projects: [...profile.projects, ...profile.projects, ...profile.projects] }
+}
 const documents = structuredClone(SAMPLE_DOCUMENTS)
 let bulletReview: unknown = null
+// The master profile's rewrites are kept apart from a resume's, as the real route does.
+let profileBulletReview: unknown = null
 
 const reply = (body: unknown, wait = 260) =>
   new Promise<Response>((done) =>
@@ -48,15 +55,36 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     }
     return reply({ success: true, data: found }, 320)
   }
-  if (url.startsWith("/api/resume-documents")) return reply({ success: true, data: documents }, 320)
+  if (url.startsWith("/api/resume-documents")) {
+    if (method === "POST") {
+      const body = JSON.parse(String(init!.body)) as { content: unknown; fileName?: string }
+      const created = {
+        ...structuredClone(documents[0]),
+        id: `generated-${documents.length + 1}`,
+        fileName: body.fileName ?? "General resume",
+        s3Key: null,
+        sourceType: "generated",
+        isCurrent: false,
+        isStarred: false,
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        content: body.content,
+      }
+      documents.unshift(created as unknown as (typeof documents)[number])
+      return reply({ success: true, data: { id: created.id, fileName: created.fileName, score: created.score, trimmed: false } }, 700)
+    }
+    return reply({ success: true, data: documents }, 320)
+  }
   if (url.startsWith("/api/resume-submissions")) return reply({ success: true, data: SAMPLE_SUBMISSIONS }, 420)
 
   if (url.startsWith("/api/analyze/bullets")) {
     if (method === "POST") {
-      bulletReview = SAMPLE_BULLET_REVIEW
-      return reply({ success: true, data: bulletReview }, 2400)
+      const forProfile = (JSON.parse(String(init!.body)) as { for?: string }).for === "profile"
+      if (forProfile) profileBulletReview = SAMPLE_BULLET_REVIEW
+      else bulletReview = SAMPLE_BULLET_REVIEW
+      return reply({ success: true, data: SAMPLE_BULLET_REVIEW }, 2400)
     }
-    return reply({ success: true, data: bulletReview }, 300)
+    return reply({ success: true, data: url.includes("for=profile") ? profileBulletReview : bulletReview }, 300)
   }
   // No real PDF to sign a URL for; the pane shows its stand-in page instead.
   if (url.startsWith("/api/resume-preview")) return reply({ success: false, error: "No file in the preview build." }, 600)
@@ -64,10 +92,11 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   return realFetch(input as RequestInfo, init)
 }
 
-type View = "profile" | "shelf" | "resume"
+type View = "profile" | "master" | "shelf" | "resume"
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "profile", label: "Master profile" },
+  { id: "master", label: "Master resume" },
   { id: "shelf", label: "Shelf" },
   { id: "resume", label: "One resume" },
 ]
@@ -81,7 +110,14 @@ const VIEWS: { id: View; label: string }[] = [
 function Preview() {
   const [dark, setDark] = useState(false)
   const [wide, setWide] = useState(false)
-  const [view, setView] = useState<View>("resume")
+  // #profile, #shelf or #resume opens that view straight away.
+  const [view, setView] = useState<View>(() => {
+    const hash = window.location.hash.slice(1)
+    return VIEWS.some((option) => option.id === hash) ? (hash as View) : "resume"
+  })
+  useEffect(() => {
+    window.history.replaceState(null, "", `#${view}`)
+  }, [view])
   // scale() takes a number, and CSS can't divide one length by another, so
   // the factor is worked out here and handed over as a custom property.
   const [scale, setScale] = useState(1)
@@ -123,7 +159,7 @@ function Preview() {
       </header>
       <main className="preview-main">
         <div className="preview-stage">
-          {view === "profile" ? <ProfileStudio /> : view === "shelf" ? <ResumeShelf /> : <ResumeDocStudio id={documents[0].id} />}
+          {view === "profile" ? <ProfileStudio /> : view === "master" ? <MasterResume /> : view === "shelf" ? <ResumeShelf /> : <ResumeDocStudio id={documents[0].id} />}
         </div>
       </main>
     </div>

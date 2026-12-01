@@ -14,6 +14,63 @@ export type Database = {
   }
   public: {
     Tables: {
+      public_profiles: {
+        Row: {
+          card: Json
+          clerk_user_id: string
+          created_at: string
+          id: string
+          listed: boolean
+          sharing: Json
+          updated_at: string
+        }
+        Insert: {
+          card?: Json
+          clerk_user_id: string
+          created_at?: string
+          id?: string
+          listed?: boolean
+          sharing?: Json
+          updated_at?: string
+        }
+        Update: {
+          card?: Json
+          clerk_user_id?: string
+          created_at?: string
+          id?: string
+          listed?: boolean
+          sharing?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_cache: {
+        Row: {
+          cache_key: string
+          clerk_user_id: string
+          created_at: string
+          expires_at: string
+          feature: string
+          result: Json
+        }
+        Insert: {
+          cache_key: string
+          clerk_user_id: string
+          created_at?: string
+          expires_at: string
+          feature: string
+          result: Json
+        }
+        Update: {
+          cache_key?: string
+          clerk_user_id?: string
+          created_at?: string
+          expires_at?: string
+          feature?: string
+          result?: Json
+        }
+        Relationships: []
+      }
       application_events: {
         Row: {
           clerk_user_id: string
@@ -602,6 +659,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      list_people: {
+        Args: { p_limit?: number }
+        Returns: {
+          card: Json
+          id: string
+          updated_at: string
+        }[]
+      }
       consume_daily_usage: {
         Args: { p_daily_limit: number; p_feature: string }
         Returns: {
